@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.16</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>db-observability-demo</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>db-observability-demo</name>
+    <description>Postgres + Mongo client-side metrics with Spring Boot, Micrometer and Prometheus</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <!-- 1.x targets Spring Boot 3, 2.x targets Spring Boot 4 -->
+        <datasource-micrometer.version>1.5.1</datasource-micrometer.version>
+        <embedded-postgres.version>2.2.3</embedded-postgres.version>
+        <mongo-java-server.version>1.47.0</mongo-java-server.version>
+        <!-- Extra JVM flags for spring-boot:run and tests. Empty on JDK < 23 (see the jdk23plus profile). -->
+        <demo.jvm.args></demo.jvm.args>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-mongodb</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Without this, Boot's HibernateMetricsAutoConfiguration stays dormant (it needs org.hibernate.stat.HibernateMetrics) -->
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-micrometer</artifactId>
+        </dependency>
+
+        <!-- Per-query JDBC timing (jdbc.query, jdbc.connection, ...) -->
+        <dependency>
+            <groupId>net.ttddyy.observation</groupId>
+            <artifactId>datasource-micrometer-spring-boot</artifactId>
+            <version>${datasource-micrometer.version}</version>
+        </dependency>
+
+        <!-- Real Postgres + in-memory Mongo wire protocol server: no Docker, no installs -->
+        <dependency>
+            <groupId>io.zonky.test</groupId>
+            <artifactId>embedded-postgres</artifactId>
+            <version>${embedded-postgres.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>de.bwaldvogel</groupId>
+            <artifactId>mongo-java-server</artifactId>
+            <version>${mongo-java-server.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <jvmArguments>${demo.jvm.args}</jvmArguments>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>${demo.jvm.args}</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!--
+          JDK 24+ prints "terminally deprecated method in sun.misc.Unsafe" warnings (JEP 498) because the
+          embedded Mongo emulator's Netty still uses Unsafe. Harmless, and Netty falls back gracefully.
+          The flag below only exists on JDK 23+ (older JVMs refuse to start with it), hence the profile.
+          If you run from an IDE, add the same flag to the run configuration's VM options.
+        -->
+        <profile>
+            <id>jdk23plus</id>
+            <activation>
+                <jdk>[23,)</jdk>
+            </activation>
+            <properties>
+                <demo.jvm.args>--sun-misc-unsafe-memory-access=allow</demo.jvm.args>
+            </properties>
+        </profile>
+    </profiles>
+</project>
